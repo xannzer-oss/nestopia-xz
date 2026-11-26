@@ -1,0 +1,57 @@
+name: Build Nestopia (Windows)
+
+# Run by hand from the Actions tab: "Run workflow"
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check that the source is 1.99.0 (the file the fix was made for)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path NstApu.cpp)) { throw "NstApu.cpp (the fixed file) is missing from the repo root" }
+          if (-not (Select-String -Path source\core\NstApu.cpp -Pattern 'Volume is mute or nothing' -Quiet)) {
+            throw "source\core\NstApu.cpp is not the 1.99.0 version this fix was made for"
+          }
+
+      - name: Apply the master volume fix
+        shell: pwsh
+        run: Copy-Item NstApu.cpp source\core\NstApu.cpp -Force
+
+      - name: Create NstDatabase.zip (required by the build, see README)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force source\core\database | Out-Null
+          7z a source\core\database\NstDatabase.zip NstDatabase.xml
+
+      - name: Install DirectX SDK (June 2010), needed for d3dx9
+        shell: pwsh
+        run: |
+          choco install directx-sdk -y --no-progress
+          "DXSDK_DIR=C:\Program Files (x86)\Microsoft DirectX SDK (June 2010)\" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build (Release, Win32)
+        shell: pwsh
+        run: |
+          msbuild projects\nestopia.sln /m /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item projects\releaseout\* dist -Recurse -Force
+          Copy-Item NstDatabase.xml dist -Force
+          Copy-Item palettes dist\palettes -Recurse -Force
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: nestopia-win32
+          path: dist
