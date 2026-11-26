@@ -44,6 +44,17 @@ jobs:
           $t = $t.Replace('#include <Pbt.h>', $new)
           [IO.File]::WriteAllText($f, $t)
 
+      - name: Work around SAFESEH link error (old prebuilt zlibstat.lib)
+        shell: pwsh
+        run: |
+          $f = "projects\win32.vcxproj"
+          $t = [IO.File]::ReadAllText($f)
+          $old = '<OutputFile>$(OutDir)nestopia.exe</OutputFile>'
+          if (-not $t.Contains($old)) { throw "OutputFile line not found in win32.vcxproj" }
+          $new = $old + '<ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>'
+          $t = $t.Replace($old, $new)
+          [IO.File]::WriteAllText($f, $t)
+
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
