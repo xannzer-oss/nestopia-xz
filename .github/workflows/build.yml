@@ -34,6 +34,16 @@ jobs:
           choco install directx-sdk -y --no-progress
           "DXSDK_DIR=C:\Program Files (x86)\Microsoft DirectX SDK (June 2010)\" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Work around missing Pbt.h (only two constants are needed from it)
+        shell: pwsh
+        run: |
+          $f = "source\win32\NstWindowMain.cpp"
+          $t = [IO.File]::ReadAllText($f)
+          if (-not $t.Contains('#include <Pbt.h>')) { throw "Pbt.h include line not found" }
+          $new = "#ifndef PBT_APMQUERYSUSPEND`r`n#define PBT_APMQUERYSUSPEND 0x0000`r`n#endif`r`n#ifndef PBT_APMRESUMESUSPEND`r`n#define PBT_APMRESUMESUSPEND 0x0007`r`n#endif"
+          $t = $t.Replace('#include <Pbt.h>', $new)
+          [IO.File]::WriteAllText($f, $t)
+
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@v2
 
